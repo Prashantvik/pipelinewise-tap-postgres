@@ -87,7 +87,8 @@ def sync_table(conn_info, stream, state, desired_columns, md_map):
                                               "replication_key_value": replication_key_value,
                                               "schema_name": schema_name,
                                               "table_name": stream['table_name'],
-                                              "limit": conn_info['limit']
+                                              "limit": conn_info['limit'],
+                                              "lookback_window": conn_info.get('lookback_window', 0)
                                               })
                 LOGGER.info('select statement: %s with itersize %s', select_sql, cur.itersize)
                 cur.execute(select_sql)
@@ -130,7 +131,9 @@ def _get_select_sql(params):
     table_name = params['table_name']
 
     limit_statement = f'LIMIT {params["limit"]}' if params["limit"] else ''
-    where_statement = f"WHERE {replication_key} >= '{replication_key_value}'::{replication_key_sql_datatype}" \
+    lookback_window = int(params.get('lookback_window') or 0)
+    lookback_interval = f" - INTERVAL '{lookback_window} minutes'" if lookback_window > 0 else ''
+    where_statement = f"WHERE {replication_key} >= '{replication_key_value}'::{replication_key_sql_datatype}{lookback_interval}" \
         if replication_key_value else ""
 
     select_sql = f"""
